@@ -14,6 +14,7 @@ import android.os.SystemClock
 import fr.preludedash.data.Calibration
 import fr.preludedash.data.EngineData
 import fr.preludedash.link.DataHub
+import fr.preludedash.link.DataLogger
 import fr.preludedash.music.MusicRelay
 import fr.preludedash.shared.Palette
 import fr.preludedash.ui.scene.SceneRenderer
@@ -175,7 +176,11 @@ class DashRenderer {
 
     private fun drawHeader(c: Canvas, s: Snapshot, stale: Boolean, dy: Float = 0f) {
         val live = s.state == DataHub.State.CONNECTED && !stale
+        // Datalog en cours : pastille rouge qui clignote et durée devant l'état de la liaison
+        val rec = DataLogger.recording
+        val blink = (SystemClock.elapsedRealtime() / 500) % 2 == 0L
         fill.color = when {
+            rec -> if (blink) RED else dim(RED, 90)
             s.state == DataHub.State.DEMO -> BLUE
             live -> GREEN
             s.state == DataHub.State.ERROR -> RED
@@ -183,12 +188,13 @@ class DashRenderer {
         }
         c.drawCircle(10f, 16f + dy, 6f, fill)
 
-        val text = when {
+        val status = when {
             s.state == DataHub.State.DEMO -> "Mode démo"
             live -> "ECU connecté   ${s.hz.roundToInt()} Hz"
             s.state == DataHub.State.CONNECTED -> "Connecté, en attente de données"
             else -> s.message
         }
+        val text = if (rec) "REC ${DataLogger.elapsedText()}   $status" else status
         setLabel(17f, MUTED, 0.02f)
         c.drawText(ellipsize(text, 470f), 24f, 22f + dy, label)
 

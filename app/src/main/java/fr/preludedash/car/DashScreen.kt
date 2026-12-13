@@ -7,7 +7,9 @@ import androidx.car.app.Screen
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
+import androidx.car.app.CarToast
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
@@ -15,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.LifecycleEventObserver
 import fr.preludedash.R
+import fr.preludedash.link.DataLogger
 import fr.preludedash.link.LinkManager
 import fr.preludedash.music.MusicRelay
 import fr.preludedash.ui.DashRenderer
@@ -42,6 +45,12 @@ class DashScreen(carContext: CarContext) : Screen(carContext) {
         val playing = MusicRelay.playing
         val has = MusicRelay.title != null
         if (playing != shownPlaying || has != shownMusic) invalidate()
+    }
+
+    // Bouton datalog : rond rouge pour lancer, carré pour arrêter
+    private var shownRec = false
+    private val recListener = Runnable {
+        if (DataLogger.recording != shownRec) invalidate()
     }
 
     private val surfaceCallback = object : SurfaceCallback {
@@ -78,11 +87,13 @@ class DashScreen(carContext: CarContext) : Screen(carContext) {
                     LinkManager.acquire(carContext, "car")
                     MusicRelay.start(carContext)
                     MusicRelay.addListener(musicListener)
+                    DataLogger.addListener(recListener)
                 }
                 Lifecycle.Event.ON_START -> dash.start()
                 Lifecycle.Event.ON_STOP -> dash.stop()
                 Lifecycle.Event.ON_DESTROY -> {
                     MusicRelay.removeListener(musicListener)
+                    DataLogger.removeListener(recListener)
                     LinkManager.release("car")
                     dash.release()
                 }
@@ -97,11 +108,13 @@ class DashScreen(carContext: CarContext) : Screen(carContext) {
             .setOnClickListener { nextPage() }
             .build()
         val strip = ActionStrip.Builder()
-        // Musique (Spotify ou autre) : précédent, lecture/pause, suivant
+        // 4 boutons max dans la barre : datalog, puis musique (lecture/pause, suivant), puis page.
+        // Le bouton "morceau précédent" a laissé sa place au datalog.
+        shownRec = DataLogger.recording
+        strip.addAction(recAction())
         shownPlaying = MusicRelay.playing
         shownMusic = MusicRelay.title != null
         if (shownMusic) {
-            strip.addAction(iconAction(R.drawable.ic_music_prev) { MusicRelay.previous() })
             strip.addAction(iconAction(if (shownPlaying) R.drawable.ic_music_pause else R.drawable.ic_music_play) {
                 MusicRelay.toggle()
             })
@@ -109,6 +122,26 @@ class DashScreen(carContext: CarContext) : Screen(carContext) {
         }
         strip.addAction(pageAction)
         return NavigationTemplate.Builder().setActionStrip(strip.build()).build()
+    }
+
+    private fun recAction(): Action {
+        val icon = CarIcon.Builder(
+            IconCompat.createWithResource(carContext, if (shownRec) R.drawable.ic_rec_stop else R.drawable.ic_rec),
+        ).setTint(CarColor.RED).build()
+        return Action.Builder().setIcon(icon).setOnClickListener { toggleRec() }.build()
+    }
+
+    private fun toggleRec() {
+        val msg = if (DataLogger.recording) {
+            DataLogger.stop()
+            "Datalog arrêté (${DataLogger.rows} lignes)"
+        } else if (DataLogger.start(carContext)) {
+            "Datalog lancé"
+        } else {
+            DataLogger.error ?: "Datalog impossible"
+        }
+        CarToast.makeText(carContext, msg, CarToast.LENGTH_SHORT).show()
+        invalidate()
     }
 
     private fun iconAction(icon: Int, onClick: () -> Unit): Action {

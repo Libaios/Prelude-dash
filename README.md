@@ -99,6 +99,24 @@ Sur le combiné, un appui change de page, un appui long ouvre les réglages. Un 
 peut parler au module Bluetooth : le téléphone combiné prend la liaison, Prelude Dash sur le
 téléphone principal n'aura plus de données en même temps.
 
+### 9. Datalog : enregistrer un CSV
+
+Pour analyser un réglage (chauffe, reprises, Tip In...) sans sortir le PC.
+
+1. **Lancer** : dans l'appli, section **Datalog** > *Enregistrer un datalog*, ou dans Android Auto
+   le **rond rouge** de la barre de boutons (il a pris la place de « morceau précédent »).
+2. Pendant l'enregistrement, l'en-tête affiche **REC** avec la durée et la pastille clignote en rouge.
+   L'appli interroge l'ECU aussi vite que la liaison le permet (le nombre de trames/s est affiché),
+   puis revient au rythme normal à l'arrêt pour économiser la batterie.
+3. **Arrêter** : même bouton (carré rouge dans Android Auto). Sans données pendant 1 min
+   (contact coupé), le fichier se ferme tout seul.
+4. Le fichier est dans **Téléchargements/PreludeDash** (`PreludeDash_date_heure.csv`).
+   Bouton *Partager le dernier datalog* dans l'appli pour l'envoyer directement.
+
+Colonnes : temps (s), régime, papillon (%), MAP (mbar), AFR (échelle essence), eau, admission,
+avance, injection (ms), duty, éthanol, vitesse, trims, tension sonde, batterie, baro, VTEC,
+ventilo, MIL. Une case vide = valeur inconnue.
+
 ## Mettre à jour
 
 Télécharge le nouvel APK dans les Releases, puis UnknownAuto > Charger > Installer, comme la

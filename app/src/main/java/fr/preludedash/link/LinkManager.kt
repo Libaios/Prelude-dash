@@ -24,6 +24,11 @@ object LinkManager {
 
     private const val MIN_PERIOD_MS = 50L  // 20 trames/s max
     private const val GAP_MS = 20L         // silence qui marque la fin d'une trame
+
+    // Pendant un enregistrement (DataLogger) : pas de pause entre deux trames, et fin de trame
+    // détectée plus tôt. On lit aussi vite que la liaison Bluetooth le permet.
+    private const val REC_MIN_PERIOD_MS = 0L
+    private const val REC_GAP_MS = 5L
     private const val TIMEOUT_MS = 300L    // pas de réponse = trame ratée
     private const val MAX_FAILS = 15       // trames ratées d'affilée avant de reconnecter
 
@@ -184,6 +189,10 @@ object LinkManager {
                 val cal = CalStore.get(ctx)
                 if (cal.demo || cal.deviceAddress != address) return
 
+                val fast = DataLogger.recording
+                val gap = if (fast) LinkManager.REC_GAP_MS else LinkManager.GAP_MS
+                val minPeriod = if (fast) LinkManager.REC_MIN_PERIOD_MS else LinkManager.MIN_PERIOD_MS
+
                 // On vide ce qui traîne, puis on demande une trame
                 while (input.available() > 0) input.read(drain, 0, min(drain.size, input.available()))
                 output.write(byteArrayOf(IsrDecoder.REQUEST))
@@ -202,7 +211,7 @@ object LinkManager {
                         lastByte = now
                         if (n >= buf.size) break
                     } else {
-                        if (n >= cal.frameLen && now - lastByte > LinkManager.GAP_MS) break
+                        if (n >= cal.frameLen && now - lastByte > gap) break
                         if (n in 1 until cal.frameLen && now - lastByte > 150) break
                         if (now - start > LinkManager.TIMEOUT_MS) break
                         sleep(2)
@@ -232,7 +241,7 @@ object LinkManager {
                     hzStart = now
                 }
                 val spent = SystemClock.elapsedRealtime() - start
-                if (spent < LinkManager.MIN_PERIOD_MS) sleep(LinkManager.MIN_PERIOD_MS - spent)
+                if (spent < minPeriod) sleep(minPeriod - spent)
             }
         }
 

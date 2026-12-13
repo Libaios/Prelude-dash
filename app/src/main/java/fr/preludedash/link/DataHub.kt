@@ -42,6 +42,7 @@ object DataHub {
     fun publish(d: EngineData) {
         data = d
         lastUpdate = SystemClock.elapsedRealtime()
+        DataLogger.onFrame(d)
         fire()
     }
 

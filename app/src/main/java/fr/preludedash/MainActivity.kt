@@ -41,6 +41,7 @@ import fr.preludedash.data.CalStore
 import fr.preludedash.data.Calibration
 import fr.preludedash.data.IsrDecoder
 import fr.preludedash.link.DataHub
+import fr.preludedash.link.DataLogger
 import fr.preludedash.link.LinkManager
 import fr.preludedash.music.MusicRelay
 import fr.preludedash.shared.CardRenderer
@@ -66,6 +67,8 @@ class MainActivity : Activity() {
     private lateinit var musicText: TextView
     private lateinit var clusterButton: Button
     private lateinit var clusterText: TextView
+    private lateinit var recButton: Button
+    private lateinit var recText: TextView
     private var cardBitmap: Bitmap? = null
     private val fields = mutableMapOf<String, EditText>()
 
@@ -150,6 +153,19 @@ class MainActivity : Activity() {
 
         demoButton = button("") { toggleDemo() }
         col.addView(row(button("Page suivante") { dash.page = (dash.page + 1) % DashRenderer.PAGES }, demoButton))
+
+        // Datalog : enregistrement CSV
+        col.addView(section("Datalog"))
+        recButton = button("") { toggleRec() }
+        col.addView(recButton, lp(top = 4))
+        recText = text("", 14f, DashRenderer.TEXT)
+        col.addView(recText, lp(top = 8))
+        col.addView(button("Partager le dernier datalog") { shareLog() }, lp(top = 8))
+        col.addView(hint(
+            "Pendant l'enregistrement, l'appli interroge l'ECU aussi vite que possible, puis revient au rythme " +
+                "normal à l'arrêt. Fichiers CSV dans Téléchargements/PreludeDash. Arrêt automatique 1 min après " +
+                "la coupure du contact. Dans Android Auto : bouton rond rouge dans la barre.",
+        ))
 
         // Module Bluetooth
         col.addView(section("Module Bluetooth de l'ECU"))
@@ -290,6 +306,8 @@ class MainActivity : Activity() {
             else -> "${cal.deviceName ?: "Module"}  (${cal.deviceAddress})"
         }
         demoButton.text = if (cal.demo) "Arrêter la démo" else "Mode démo"
+        recButton.text = if (DataLogger.recording) "■  Arrêter l'enregistrement" else "●  Enregistrer un datalog"
+        recText.text = recStatus()
         updateCluster(cal)
 
         // Aperçu de la carte et état du relais musique
@@ -342,6 +360,20 @@ class MainActivity : Activity() {
 
     private fun check(ok: Boolean, yes: String, no: String) = if (ok) "✓  $yes" else "✗  $no"
 
+    private fun recStatus(): String {
+        val file = DataLogger.fileLabel
+        val err = DataLogger.error
+        return when {
+            DataLogger.recording -> {
+                val hz = String.format(Locale.US, "%.0f", DataHub.hz)
+                "● REC ${DataLogger.elapsedText()}   ${DataLogger.rows} lignes   $hz trames/s\n$file"
+            }
+            err != null -> err + (file?.let { "\n$it" } ?: "")
+            file != null -> "Dernier datalog (${DataLogger.rows} lignes) :\n$file"
+            else -> "Aucun enregistrement depuis l'ouverture de l'appli."
+        }
+    }
+
     private fun canOverlay() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
 
     private fun batteryUnrestricted(): Boolean =
@@ -385,6 +417,40 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 toast("Paramètres > Batterie > Optimisation : Prelude Dash sur « Ne pas optimiser »")
             }
+        }
+    }
+
+    private fun toggleRec() {
+        when {
+            DataLogger.recording -> {
+                DataLogger.stop()
+                toast("Enregistrement arrêté")
+            }
+            DataLogger.start(this) -> toast("Enregistrement lancé")
+            else -> toast(DataLogger.error ?: "Enregistrement impossible")
+        }
+        updateTexts()
+    }
+
+    private fun shareLog() {
+        if (DataLogger.recording) {
+            toast("Arrête d'abord l'enregistrement")
+            return
+        }
+        val uri = DataLogger.fileUri
+        if (uri == null) {
+            toast(DataLogger.fileLabel?.let { "Fichier : $it" } ?: "Aucun datalog depuis l'ouverture de l'appli")
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(send, "Partager le datalog"))
+        } catch (_: Exception) {
+            toast("Aucune appli pour partager le fichier")
         }
     }
 
