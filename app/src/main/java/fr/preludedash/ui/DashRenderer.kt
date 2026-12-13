@@ -194,7 +194,11 @@ class DashRenderer {
             s.state == DataHub.State.CONNECTED -> "Connecté, en attente de données"
             else -> s.message
         }
-        val text = if (rec) "REC ${DataLogger.elapsedText()}   $status" else status
+        val text = when {
+            rec && live -> "REC ${DataLogger.elapsedText()}   ${DataLogger.rows} lignes   ${s.hz.roundToInt()} Hz"
+            rec -> "REC ${DataLogger.elapsedText()}   $status"
+            else -> status
+        }
         setLabel(17f, MUTED, 0.02f)
         c.drawText(ellipsize(text, 470f), 24f, 22f + dy, label)
 

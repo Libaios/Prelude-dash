@@ -369,7 +369,8 @@ class MainActivity : Activity() {
                 "● REC ${DataLogger.elapsedText()}   ${DataLogger.rows} lignes   $hz trames/s\n$file"
             }
             err != null -> err + (file?.let { "\n$it" } ?: "")
-            file != null -> "Dernier datalog (${DataLogger.rows} lignes) :\n$file"
+            file != null -> "Dernier datalog (${DataLogger.rows} lignes) :\n$file" +
+                (DataLogger.stopReason?.let { "\nArrêté tout seul : $it" } ?: "")
             else -> "Aucun enregistrement depuis l'ouverture de l'appli."
         }
     }

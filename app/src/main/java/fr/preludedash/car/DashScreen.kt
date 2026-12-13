@@ -50,7 +50,13 @@ class DashScreen(carContext: CarContext) : Screen(carContext) {
     // Bouton datalog : rond rouge pour lancer, carré pour arrêter
     private var shownRec = false
     private val recListener = Runnable {
-        if (DataLogger.recording != shownRec) invalidate()
+        if (DataLogger.recording != shownRec) {
+            val reason = DataLogger.stopReason
+            if (shownRec && !DataLogger.recording && reason != null) {
+                CarToast.makeText(carContext, "Datalog arrêté : $reason", CarToast.LENGTH_LONG).show()
+            }
+            invalidate()
+        }
     }
 
     private val surfaceCallback = object : SurfaceCallback {

@@ -27,8 +27,10 @@ object LinkManager {
 
     // Pendant un enregistrement (DataLogger) : pas de pause entre deux trames, et fin de trame
     // détectée plus tôt. On lit aussi vite que la liaison Bluetooth le permet.
-    private const val REC_MIN_PERIOD_MS = 0L
+    // Si l'ECU rate des trames à ce rythme, on repasse au rythme normal jusqu'à la reconnexion.
+    private const val REC_MIN_PERIOD_MS = 10L
     private const val REC_GAP_MS = 5L
+    private const val REC_MAX_FAILS = 2
     private const val TIMEOUT_MS = 300L    // pas de réponse = trame ratée
     private const val MAX_FAILS = 15       // trames ratées d'affilée avant de reconnecter
 
@@ -181,6 +183,7 @@ object LinkManager {
             val drain = ByteArray(256)
             var fails = 0
             var frames = 0
+            var fastOk = true // passe à false si l'ECU ne suit pas le rythme rapide
             var hzStart = SystemClock.elapsedRealtime()
             DataHub.setStatus(DataHub.State.CONNECTED, "ECU connecté")
 
@@ -189,7 +192,7 @@ object LinkManager {
                 val cal = CalStore.get(ctx)
                 if (cal.demo || cal.deviceAddress != address) return
 
-                val fast = DataLogger.recording
+                val fast = DataLogger.recording && fastOk
                 val gap = if (fast) LinkManager.REC_GAP_MS else LinkManager.GAP_MS
                 val minPeriod = if (fast) LinkManager.REC_MIN_PERIOD_MS else LinkManager.MIN_PERIOD_MS
 
@@ -228,6 +231,7 @@ object LinkManager {
                     }
                 } else {
                     fails++
+                    if (fast && fails >= LinkManager.REC_MAX_FAILS) fastOk = false
                     if (fails >= LinkManager.MAX_FAILS) throw IOException("l'ECU ne répond pas, contact mis ?")
                     if (fails % 3 == 0) {
                         DataHub.setStatus(DataHub.State.CONNECTED, "Trame incomplète ($n/${cal.frameLen} octets)")

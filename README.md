@@ -109,7 +109,9 @@ Pour analyser un réglage (chauffe, reprises, Tip In...) sans sortir le PC.
    L'appli interroge l'ECU aussi vite que la liaison le permet (le nombre de trames/s est affiché),
    puis revient au rythme normal à l'arrêt pour économiser la batterie.
 3. **Arrêter** : même bouton (carré rouge dans Android Auto). Sans données pendant 1 min
-   (contact coupé), le fichier se ferme tout seul.
+   (contact coupé), le fichier se ferme tout seul ; si aucune donnée n'arrive du tout,
+   il attend 10 min (Rec lancé avant de monter dans la voiture). L'en-tête affiche le nombre de lignes
+   enregistrées : s'il reste à 0, rien n'est enregistré.
 4. Le fichier est dans **Téléchargements/PreludeDash** (`PreludeDash_date_heure.csv`).
    Bouton *Partager le dernier datalog* dans l'appli pour l'envoyer directement.
 

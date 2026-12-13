@@ -36,6 +36,9 @@ object DataLogger {
 
     /** Plus aucune trame depuis 1 min (contact coupé) : on ferme le fichier tout seul. */
     private const val NO_DATA_STOP_MS = 60_000L
+
+    /** Avant la première trame, on attend plus longtemps (Rec lancé avant de monter dans la voiture). */
+    private const val NO_FIRST_FRAME_STOP_MS = 10 * 60_000L
     private const val FLUSH_MS = 1000L
     private const val STOP = "\u0000stop"
 
@@ -60,6 +63,14 @@ object DataLogger {
     @Volatile
     var error: String? = null
         private set
+
+    /** Pourquoi le dernier enregistrement s'est arrêté tout seul (null = arrêté à la main). */
+    @Volatile
+    var stopReason: String? = null
+        private set
+
+    @Volatile
+    private var gotFrame = false
 
     @Volatile
     private var startMs = 0L
@@ -110,6 +121,8 @@ object DataLogger {
         val q = LinkedBlockingQueue<String>(20_000)
         q.offer(LogFormat.HEADER)
         error = null
+        stopReason = null
+        gotFrame = false
         rows = 0
         fileLabel = target.label
         fileUri = target.uri
@@ -140,6 +153,7 @@ object DataLogger {
         val q = queue ?: return
         val now = SystemClock.elapsedRealtime()
         lastFrameMs = now
+        gotFrame = true
         if (q.offer(LogFormat.line((now - startMs) / 1000.0, d))) rows++
     }
 
@@ -202,16 +216,23 @@ object DataLogger {
                             w.flush()
                             lastFlush = now
                         }
-                        if (DataLogger.recording && DataLogger.queue === q &&
-                            now - DataLogger.lastFrameMs > NO_DATA_STOP_MS
-                        ) {
+                        val limit = if (DataLogger.gotFrame) NO_DATA_STOP_MS else NO_FIRST_FRAME_STOP_MS
+                        if (DataLogger.recording && DataLogger.queue === q && now - DataLogger.lastFrameMs > limit) {
+                            DataLogger.stopReason = if (DataLogger.gotFrame) {
+                                "plus de données de l'ECU depuis 1 min"
+                            } else {
+                                "aucune donnée reçue de l'ECU en 10 min"
+                            }
                             DataLogger.stop()
                         }
                     }
                 }
             } catch (e: Exception) {
                 DataLogger.error = "Écriture interrompue : ${e.message ?: "erreur"}"
-                if (DataLogger.queue === q) DataLogger.stop()
+                if (DataLogger.queue === q) {
+                    DataLogger.stopReason = "erreur d'écriture"
+                    DataLogger.stop()
+                }
             }
             DataLogger.fire()
         }
